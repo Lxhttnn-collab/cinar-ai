@@ -1,7 +1,6 @@
-
-from flask import Flask, request, jsonify, render_template_string
 import os
 import requests
+from flask import Flask, jsonify, render_template_string, request
 
 app = Flask(__name__)
 
@@ -175,76 +174,90 @@ function newChat() {
 </html>
 """
 
+
 @app.route("/")
 def home():
-    return render_template_string(HTML)
+  return render_template_string(HTML)
+
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    data = request.get_json(silent=True) or {}
-    messages = data.get("messages")
+  data = request.get_json(silent=True) or {}
+  messages = data.get("messages")
 
-    if not isinstance(messages, list) or not messages:
-        return jsonify({"error": "Mesaj alınamadı."}), 400
+  if not isinstance(messages, list) or not messages:
+    return jsonify({"error": "Mesaj alınamadı."}), 400
 
-    api_url = os.environ.get("AI_API_URL", "").strip()
-    api_key = os.environ.get("AI_API_KEY", "").strip()
+  api_url = os.environ.get("AI_API_URL", "").strip()
+  api_key = os.environ.get("AI_API_KEY", "").strip()
 
-    if not api_url or not api_key:
-        return jsonify({"error": "Render API ayarları eksik."}), 503
+  if not api_url or not api_key:
+    return jsonify({"error": "Render API ayarları eksik."}), 503
 
-    clean_messages = [{
-        "role": "system",
-        "content": "Sen NOVA AI adlı yardımcı bir yapay zekâsın. Türkçe ve anlaşılır cevaplar ver."
-    }]
+  clean_messages = [{
+      "role": "system",
+      "content": (
+          "Sen NOVA AI adlı yardımcı bir yapay zekâsın. Türkçe ve anlaşılır"
+          " cevaplar ver."
+      ),
+  }]
 
-    for item in messages[-20:]:
-        if isinstance(item, dict):
-            role = item.get("role")
-            content = item.get("content")
-            if role in ("user", "assistant") and isinstance(content, str):
-                clean_messages.append({
-                    "role": role,
-                    "content": content[:8000]
-                })
+  for item in messages[-20:]:
+    if isinstance(item, dict):
+      role = item.get("role")
+      content = item.get("content")
+      if role in ("user", "assistant") and isinstance(content, str):
+        clean_messages.append({"role": role, "content": content[:8000]})
 
-    if len(clean_messages) == 1:
-        return jsonify({"error": "Geçerli mesaj bulunamadı."}), 400
+  if len(clean_messages) == 1:
+    return jsonify({"error": "Geçerli mesaj bulunamadı."}), 400
 
-    try:
-        response = requests.post(
-            api_url,
-            headers={
-                "Authorization": "Bearer " + api_key,
-                "Content-Type": "application/json"
-            },
-            json={
-                "model": "@cf/meta/llama-3.1-8b-instruct",
-                "messages": clean_messages,
-                "max_tokens": 700
-            },
-            timeout=120
-        )
+  try:
+    response = requests.post(
+        api_url,
+        headers={
+            "Authorization": "Bearer " + api_key,
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": "@cf/meta/llama-3.1-8b-instruct",
+            "messages": clean_messages,
+            "max_tokens": 700,
+        },
+        timeout=120,
+    )
 
-        if not response.ok:
-            return jsonify({
-                "error": "AI API hatası: " + str(response.status_code)
-            }), 502
+    if not response.ok:
+      return jsonify({"error": "AI API hatası: " + str(response.status_code)}), 502
 
-        result = response.json()
+    result = response.json()
+
+    # Güvenli yanıt okuma (Hem OpenAI formatı hem Cloudflare uyumlu)
+    reply = None
+    if isinstance(result, dict):
+      try:
         reply = result["choices"][0]["message"]["content"]
+      except (KeyError, IndexError, TypeError):
+        pass
 
-        if not isinstance(reply, str) or not reply.strip():
-            return jsonify({"error": "Yapay zekâ boş cevap verdi."}), 502
+      if not reply:
+        try:
+          reply = result["result"]["response"]
+        except (KeyError, TypeError):
+          pass
 
-        return jsonify({"reply": reply})
+    if not isinstance(reply, str) or not reply.strip():
+      return jsonify({"error": "Yapay zekâ boş cevap verdi."}), 502
 
-    except requests.Timeout:
-        return jsonify({"error": "Yanıt zaman aşımına uğradı."}), 504
-    except requests.RequestException:
-        return jsonify({"error": "Cloudflare bağlantı hatası."}), 502
-    except (ValueError, KeyError, IndexError, TypeError):
-        return jsonify({"error": "API cevabı okunamadı."}), 502
+    return jsonify({"reply": reply})
+
+  except requests.Timeout:
+    return jsonify({"error": "Yanıt zaman aşımına uğradı."}), 504
+  except requests.RequestException:
+    return jsonify({"error": "Cloudflare bağlantı hatası."}), 502
+  except (ValueError, KeyError, IndexError, TypeError):
+    return jsonify({"error": "API cevabı okunamadı."}), 502
+
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+  app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
