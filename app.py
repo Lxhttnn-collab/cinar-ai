@@ -11,106 +11,316 @@ HTML = """
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CINAR AI</title>
+<title>NOVA AI</title>
+
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#101114;color:white;
- font-family:Arial;display:flex;height:100vh
+* {
+    box-sizing: border-box;
 }
-aside{
- width:230px;background:#17191e;padding:22px;
- border-right:1px solid #292c32
+
+body {
+    margin: 0;
+    background: #080808;
+    color: white;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
 }
-.logo{color:#00e5a0;font-size:27px;font-weight:bold}
-button,input{font-size:16px}
-.new{
- margin-top:30px;width:100%;padding:13px;
- background:#252830;color:white;border:1px solid #444;
- border-radius:10px;cursor:pointer
+
+.sidebar {
+    width: 240px;
+    background: #111;
+    border-right: 1px solid #292929;
+    padding: 22px;
 }
-main{flex:1;display:flex;flex-direction:column;min-width:0}
-header{padding:20px;border-bottom:1px solid #292c32}
-#messages{flex:1;overflow:auto;padding:20px}
-.message{
- max-width:750px;margin:15px auto;padding:16px;
- border-radius:12px;white-space:pre-wrap;line-height:1.6
+
+.logo {
+    font-size: 27px;
+    font-weight: bold;
+    letter-spacing: 2px;
 }
-.user{background:#252b35}
-.ai{background:#191e24}
-footer{padding:20px;border-top:1px solid #292c32}
-form{display:flex;gap:10px;max-width:850px;margin:auto}
-input{
- flex:1;min-width:0;padding:15px;background:#20232a;
- color:white;border:1px solid #444;border-radius:12px
+
+.newchat {
+    width: 100%;
+    margin-top: 30px;
+    padding: 14px;
+    background: white;
+    color: black;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
 }
-.send{
- background:#00c98c;border:0;border-radius:12px;
- padding:0 20px;font-weight:bold;cursor:pointer
+
+.main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
 }
-.welcome{text-align:center;margin-top:15vh}
-.welcome h1{color:#00e5a0;font-size:42px}
+
+header {
+    padding: 20px;
+    background: #111;
+    border-bottom: 1px solid #292929;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.status {
+    color: #aaa;
+    font-size: 12px;
+    margin-left: 8px;
+}
+
+#messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 25px;
+}
+
+.welcome {
+    text-align: center;
+    margin-top: 15vh;
+}
+
+.welcome h1 {
+    font-size: 45px;
+    letter-spacing: 3px;
+}
+
+.welcome p {
+    color: #aaa;
+}
+
+.message {
+    max-width: 800px;
+    margin: 15px auto;
+    padding: 17px;
+    border-radius: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-align: left;
+    direction: ltr;
+}
+
+.user {
+    background: #292929;
+}
+
+.ai {
+    background: #151515;
+    border: 1px solid #303030;
+}
+
+footer {
+    padding: 20px;
+    background: #111;
+    border-top: 1px solid #292929;
+}
+
+form {
+    display: flex;
+    max-width: 850px;
+    margin: auto;
+    gap: 12px;
+}
+
+input {
+    flex: 1;
+    min-width: 0;
+    height: 58px;
+    padding: 16px;
+    font-size: 17px;
+    background: #222;
+    color: white;
+    border: 1px solid #444;
+    border-radius: 14px;
+    outline: none;
+    direction: ltr;
+    text-align: left;
+}
+
+input:focus {
+    border-color: white;
+}
+
+.send {
+    min-width: 90px;
+    padding: 12px;
+    background: white;
+    color: black;
+    border: none;
+    border-radius: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    opacity: .85;
+}
+
+@media(max-width:600px) {
+    body {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-right: none;
+        border-bottom: 1px solid #292929;
+    }
+
+    .logo {
+        font-size: 22px;
+    }
+
+    .newchat {
+        width: auto;
+        margin: 0;
+        padding: 11px 15px;
+    }
+
+    header {
+        padding: 14px;
+        font-size: 15px;
+    }
+
+    #messages {
+        padding: 12px;
+    }
+
+    .welcome {
+        margin-top: 12vh;
+    }
+
+    .welcome h1 {
+        font-size: 34px;
+    }
+
+    .message {
+        padding: 14px;
+        font-size: 16px;
+    }
+
+    footer {
+        padding: 12px;
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+
+    form {
+        gap: 8px;
+    }
+
+    input {
+        height: 62px;
+        font-size: 18px;
+        padding: 14px;
+    }
+
+    .send {
+        min-width: 75px;
+        font-size: 14px;
+    }
+}
 </style>
 </head>
-<body>
-<aside>
- <div class="logo">CINAR AI</div>
- <button class="new" onclick="newChat()">+ Yeni sohbet</button>
- <p style="color:#9299a5">Kişisel yapay zekân</p>
-</aside>
-<main>
- <header>CINAR AI <span style="color:#00e5a0">● Çevrimiçi</span></header>
- <div id="messages">
-  <div class="welcome" id="welcome">
-   <h1>Merhaba!</h1>
-   <p>Ben CINAR AI. Sana nasıl yardımcı olabilirim?</p>
-  </div>
- </div>
- <footer>
-  <form id="form">
-   <input id="msg" placeholder="CINAR AI'ye mesaj yaz..." required>
-   <button class="send">Gönder ➤</button>
-  </form>
- </footer>
-</main>
-<script>
-const messages=document.getElementById("messages");
-const input=document.getElementById("msg");
 
-function add(text,type){
- document.getElementById("welcome")?.remove();
- let d=document.createElement("div");
- d.className="message "+type;
- d.textContent=text;
- messages.appendChild(d);
- messages.scrollTop=messages.scrollHeight;
- return d;
+<body>
+
+<aside class="sidebar">
+    <div class="logo">NOVA AI</div>
+    <button class="newchat" onclick="newChat()">+ Yeni sohbet</button>
+</aside>
+
+<main class="main">
+
+<header>
+    NOVA AI
+    <span class="status">● Çevrimiçi</span>
+</header>
+
+<div id="messages">
+    <div class="welcome" id="welcome">
+        <h1>NOVA AI</h1>
+        <p>Merhaba! Sana nasıl yardımcı olabilirim?</p>
+    </div>
+</div>
+
+<footer>
+    <form id="chatForm">
+        <input
+            id="msg"
+            dir="ltr"
+            placeholder="Mesajını buraya yaz..."
+            autocomplete="off"
+            required
+        >
+        <button class="send" type="submit">Gönder</button>
+    </form>
+</footer>
+
+</main>
+
+<script>
+const messages = document.getElementById("messages");
+const input = document.getElementById("msg");
+
+function addMessage(text, type) {
+    document.getElementById("welcome")?.remove();
+
+    const div = document.createElement("div");
+    div.className = "message " + type;
+    div.textContent = text;
+
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+
+    return div;
 }
 
-document.getElementById("form").onsubmit=async e=>{
- e.preventDefault();
- let text=input.value.trim();
- if(!text)return;
- input.value="";
- add(text,"user");
- let reply=add("CINAR AI düşünüyor...","ai");
- try{
-  let r=await fetch("/chat",{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({message:text})
-  });
-  let data=await r.json();
-  reply.textContent=data.reply||data.error;
- }catch{
-  reply.textContent="Bağlantı kurulamadı.";
- }
-};
+document.getElementById("chatForm").addEventListener("submit", async e => {
+    e.preventDefault();
 
-function newChat(){
- messages.innerHTML='<div class="welcome" id="welcome"><h1>Merhaba!</h1><p>Ben CINAR AI. Sana nasıl yardımcı olabilirim?</p></div>';
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = "";
+
+    addMessage(text, "user");
+    const reply = addMessage("NOVA AI düşünüyor...", "ai");
+
+    try {
+        const response = await fetch("/chat", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({message: text})
+        });
+
+        const data = await response.json();
+        reply.textContent = data.reply || data.error || "Cevap alınamadı.";
+
+    } catch (error) {
+        reply.textContent = "Bağlantı hatası!";
+    }
+});
+
+function newChat() {
+    messages.innerHTML = `
+        <div class="welcome" id="welcome">
+            <h1>NOVA AI</h1>
+            <p>Merhaba! Sana nasıl yardımcı olabilirim?</p>
+        </div>
+    `;
 }
 </script>
+
 </body>
 </html>
 """
@@ -134,21 +344,32 @@ def chat():
     try:
         cevap = requests.post(
             adres,
-            headers={"Authorization": f"Bearer {anahtar}"},
+            headers={
+                "Authorization": f"Bearer {anahtar}"
+            },
             json={
                 "model": "qwen2.5:7b",
-                "messages": [{"role": "user", "content": mesaj}]
+                "messages": [
+                    {"role": "user", "content": mesaj}
+                ]
             },
             timeout=120
         )
+
         cevap.raise_for_status()
         veri = cevap.json()
+
         return jsonify({
             "reply": veri["choices"][0]["message"]["content"]
         })
+
     except Exception:
-        return jsonify({"error": "Yapay zekâ bağlantısında sorun oluştu."}), 500
+        return jsonify({
+            "error": "Yapay zekâ bağlantısında sorun oluştu."
+        }), 500
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
-
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
