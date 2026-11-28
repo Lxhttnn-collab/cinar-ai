@@ -16,91 +16,79 @@ HTML = """
 * { box-sizing: border-box; }
 body {
     margin: 0; background: #080808; color: white;
-    font-family: Arial, sans-serif; height: 100vh; height: 100dvh;
+    font-family: Arial, sans-serif; height: 100dvh;
     display: flex;
 }
 .sidebar {
-    width: 240px; background: #111;
-    border-right: 1px solid #292929; padding: 22px;
+    width: 230px; background: #111;
+    border-right: 1px solid #292929; padding: 20px;
 }
-.logo { font-size: 27px; font-weight: bold; letter-spacing: 2px; }
+.logo { font-size: 26px; font-weight: bold; letter-spacing: 2px; }
 .newchat {
-    width: 100%; margin-top: 30px; padding: 14px;
-    background: white; color: black; border: none;
+    width: 100%; margin-top: 25px; padding: 13px;
+    background: white; color: black; border: 0;
     border-radius: 10px; font-weight: bold; cursor: pointer;
 }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 header {
-    padding: 20px; background: #111;
+    padding: 18px; background: #111;
     border-bottom: 1px solid #292929; font-weight: bold;
 }
 .status { color: #aaa; font-size: 12px; margin-left: 8px; }
-#messages { flex: 1; overflow-y: auto; padding: 25px; }
+#messages { flex: 1; overflow-y: auto; padding: 22px; }
 .welcome { text-align: center; margin-top: 15vh; }
-.welcome h1 { font-size: 45px; letter-spacing: 3px; }
+.welcome h1 { font-size: 42px; letter-spacing: 3px; }
 .welcome p { color: #aaa; }
 .message {
-    max-width: 800px; margin: 15px auto; padding: 17px;
-    border-radius: 14px; line-height: 1.7; white-space: pre-wrap;
-    overflow-wrap: anywhere; text-align: left; direction: ltr;
+    max-width: 800px; margin: 15px auto; padding: 16px;
+    border-radius: 14px; line-height: 1.7;
+    white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .user { background: #292929; }
 .ai { background: #151515; border: 1px solid #303030; }
 footer {
-    padding: 20px; background: #111;
+    padding: 16px; background: #111;
     border-top: 1px solid #292929;
 }
-form { display: flex; max-width: 850px; margin: auto; gap: 12px; }
+form { display: flex; max-width: 850px; margin: auto; gap: 10px; }
 input {
-    flex: 1; min-width: 0; height: 58px; padding: 16px;
+    flex: 1; min-width: 0; height: 56px; padding: 14px;
     font-size: 17px; background: #222; color: white;
-    border: 1px solid #444; border-radius: 14px;
-    outline: none; direction: ltr; text-align: left;
+    border: 1px solid #444; border-radius: 12px;
 }
-input:focus { border-color: white; }
 .send {
-    min-width: 90px; padding: 12px; background: white;
-    color: black; border: none; border-radius: 14px;
-    font-weight: bold; cursor: pointer;
+    min-width: 85px; background: white; color: black;
+    border: 0; border-radius: 12px; font-weight: bold;
+    cursor: pointer;
 }
-button:hover { opacity: .85; }
-button:disabled { opacity: .5; cursor: wait; }
-
+button:disabled { opacity: .5; }
 @media(max-width:600px) {
     body { flex-direction: column; }
     .sidebar {
-        width: 100%; padding: 12px 16px; display: flex;
-        align-items: center; justify-content: space-between;
-        border-right: none; border-bottom: 1px solid #292929;
+        width: 100%; padding: 11px 15px;
+        display: flex; align-items: center;
+        justify-content: space-between;
     }
-    .logo { font-size: 22px; }
-    .newchat { width: auto; margin: 0; padding: 11px 15px; }
-    header { padding: 14px; font-size: 15px; }
+    .logo { font-size: 21px; }
+    .newchat { width: auto; margin: 0; padding: 10px; }
+    header { padding: 13px; }
     #messages { padding: 12px; }
     .welcome { margin-top: 12vh; }
     .welcome h1 { font-size: 34px; }
-    .message { padding: 14px; font-size: 16px; }
-    footer {
-        padding: 12px;
-        padding-bottom: max(12px, env(safe-area-inset-bottom));
-    }
-    form { gap: 8px; }
-    input { height: 62px; font-size: 18px; padding: 14px; }
-    .send { min-width: 75px; font-size: 14px; }
+    footer { padding: 10px; }
+    input { height: 58px; font-size: 16px; }
+    .send { min-width: 72px; }
 }
 </style>
 </head>
 <body>
-
 <aside class="sidebar">
     <div class="logo">NOVA AI</div>
     <button class="newchat" onclick="newChat()">+ Yeni sohbet</button>
 </aside>
 
 <main class="main">
-<header>
-    NOVA AI <span class="status">● Çevrimiçi</span>
-</header>
+<header>NOVA AI <span class="status">● Çevrimiçi</span></header>
 
 <div id="messages">
     <div class="welcome" id="welcome">
@@ -111,71 +99,71 @@ button:disabled { opacity: .5; cursor: wait; }
 
 <footer>
 <form id="chatForm">
-    <input id="msg" dir="ltr" placeholder="Mesajını buraya yaz..."
-           autocomplete="off" required>
+    <input id="msg" placeholder="Mesajını buraya yaz..." autocomplete="off">
     <button class="send" id="sendBtn" type="submit">Gönder</button>
 </form>
 </footer>
 </main>
 
 <script>
-const messages = document.getElementById("messages");
-const input = document.getElementById("msg");
-const sendBtn = document.getElementById("sendBtn");
+const messagesBox = document.getElementById("messages");
+const inputBox = document.getElementById("msg");
+const sendButton = document.getElementById("sendBtn");
 
-let history = [];
+let chatHistory = [];
 
 function addMessage(text, type) {
     document.getElementById("welcome")?.remove();
     const div = document.createElement("div");
     div.className = "message " + type;
     div.textContent = text;
-    messages.appendChild(div);
-    messages.scrollTop = messages.scrollHeight;
+    messagesBox.appendChild(div);
+    messagesBox.scrollTop = messagesBox.scrollHeight;
     return div;
 }
 
-document.getElementById("chatForm").addEventListener("submit", async e => {
-    e.preventDefault();
+document.getElementById("chatForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
 
-    const text = input.value.trim();
-    if (!text || sendBtn.disabled) return;
+    const message = inputBox.value.trim();
+    if (!message || sendButton.disabled) return;
 
-    input.value = "";
-    addMessage(text, "user");
-    history.push({role: "user", content: text});
+    inputBox.value = "";
+    addMessage(message, "user");
 
-    const reply = addMessage("NOVA AI düşünüyor...", "ai");
-    sendBtn.disabled = true;
+    chatHistory.push({role: "user", content: message});
+
+    const replyBox = addMessage("NOVA AI düşünüyor...", "ai");
+    sendButton.disabled = true;
 
     try {
         const response = await fetch("/chat", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({messages: history})
+            body: JSON.stringify({messages: chatHistory})
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-            reply.textContent = data.error || "Bir bağlantı sorunu oluştu.";
-            history.pop();
+            replyBox.textContent = data.error || "Bir hata oluştu.";
+            chatHistory.pop();
         } else {
-            reply.textContent = data.reply;
-            history.push({role: "assistant", content: data.reply});
+            replyBox.textContent = data.reply;
+            chatHistory.push({role: "assistant", content: data.reply});
         }
     } catch (error) {
-        reply.textContent = "Sunucuya bağlanılamadı. Tekrar dene.";
-        history.pop();
+        replyBox.textContent = "Sunucuya bağlanılamadı.";
+        chatHistory.pop();
     } finally {
-        sendBtn.disabled = false;
-        input.focus();
+        sendButton.disabled = false;
+        inputBox.focus();
     }
 });
 
 function newChat() {
-    history = [];
-    messages.innerHTML = `
+    chatHistory = [];
+    messagesBox.innerHTML = `
         <div class="welcome" id="welcome">
             <h1>NOVA AI</h1>
             <p>Merhaba! Sana nasıl yardımcı olabilirim?</p>
@@ -194,72 +182,69 @@ def home():
 @app.route("/chat", methods=["POST"])
 def chat():
     data = request.get_json(silent=True) or {}
-    messages = data.get("messages", [])
+    messages = data.get("messages")
 
     if not isinstance(messages, list) or not messages:
-        return jsonify({"error": "Lütfen bir mesaj yaz."}), 400
+        return jsonify({"error": "Mesaj alınamadı."}), 400
 
-    adres = os.environ.get("AI_API_URL", "").strip()
-    anahtar = os.environ.get("AI_API_KEY", "").strip()
+    api_url = os.environ.get("AI_API_URL", "").strip()
+    api_key = os.environ.get("AI_API_KEY", "").strip()
 
-    if not adres or not anahtar:
-        return jsonify({
-            "error": "API ayarları eksik. Render Environment ayarlarını kontrol et."
-        }), 503
+    if not api_url or not api_key:
+        return jsonify({"error": "Render API ayarları eksik."}), 503
 
-    temiz_mesajlar = [{
+    clean_messages = [{
         "role": "system",
-        "content": "Sen NOVA AI adlı yardımcı bir yapay zekâsın. Türkçe, anlaşılır ve yardımcı cevaplar ver."
+        "content": "Sen NOVA AI adlı yardımcı bir yapay zekâsın. Türkçe ve anlaşılır cevaplar ver."
     }]
 
     for item in messages[-20:]:
-        if (
-            isinstance(item, dict)
-            and item.get("role") in ("user", "assistant")
-            and isinstance(item.get("content"), str)
-        ):
-            temiz_mesajlar.append({
-                "role": item["role"],
-                "content": item["content"][:8000]
-            })
+        if isinstance(item, dict):
+            role = item.get("role")
+            content = item.get("content")
+            if role in ("user", "assistant") and isinstance(content, str):
+                clean_messages.append({
+                    "role": role,
+                    "content": content[:8000]
+                })
+
+    if len(clean_messages) == 1:
+        return jsonify({"error": "Geçerli mesaj bulunamadı."}), 400
 
     try:
-        cevap = requests.post(
-            adres,
+        response = requests.post(
+            api_url,
             headers={
-                "Authorization": f"Bearer {anahtar}",
+                "Authorization": "Bearer " + api_key,
                 "Content-Type": "application/json"
             },
             json={
                 "model": "@cf/meta/llama-3.1-8b-instruct",
-                "messages": temiz_mesajlar,
+                "messages": clean_messages,
                 "max_tokens": 700
             },
             timeout=120
         )
 
-        if not cevap.ok:
+        if not response.ok:
             return jsonify({
-                "error": f"Cloudflare API hatası ({cevap.status_code}). API adresini, token izinlerini ve model erişimini kontrol et."
+                "error": "AI API hatası: " + str(response.status_code)
             }), 502
 
-        veri = cevap.json()
-        metin = veri.get("choices", [{}])[0].get("message", {}).get("content")
+        result = response.json()
+        reply = result["choices"][0]["message"]["content"]
 
-        if not metin:
-            return jsonify({"error": "Yapay zekâ boş cevap döndürdü."}), 502
+        if not isinstance(reply, str) or not reply.strip():
+            return jsonify({"error": "Yapay zekâ boş cevap verdi."}), 502
 
-        return jsonify({"reply": metin})
+        return jsonify({"reply": reply})
 
     except requests.Timeout:
-        return jsonify({"error": "Yanıt gecikti. Biraz sonra tekrar dene."}), 504
+        return jsonify({"error": "Yanıt zaman aşımına uğradı."}), 504
     except requests.RequestException:
-        return jsonify({"error": "Cloudflare sunucusuna bağlanılamadı."}), 502
-    except (ValueError, KeyError, IndexError):
-        return jsonify({"error": "Yapay zekâdan beklenmeyen cevap geldi."}), 502
+        return jsonify({"error": "Cloudflare bağlantı hatası."}), 502
+    except (ValueError, KeyError, IndexError, TypeError):
+        return jsonify({"error": "API cevabı okunamadı."}), 502
 
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 10000))
-    )
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
