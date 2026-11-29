@@ -1,6 +1,7 @@
+
+from flask import Flask, request, jsonify, render_template_string
 import os
 import requests
-from flask import Flask, jsonify, render_template_string, request
 
 app = Flask(__name__)
 
@@ -10,7 +11,7 @@ HTML = """
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NOVA AI</title>
+<title>EKO AI</title>
 <style>
 * { box-sizing: border-box; }
 body {
@@ -22,7 +23,7 @@ body {
     width: 230px; background: #111;
     border-right: 1px solid #292929; padding: 20px;
 }
-.logo { font-size: 26px; font-weight: bold; letter-spacing: 2px; }
+.logo { font-size: 27px; font-weight: bold; letter-spacing: 2px; }
 .newchat {
     width: 100%; margin-top: 25px; padding: 13px;
     background: white; color: black; border: 0;
@@ -82,33 +83,28 @@ button:disabled { opacity: .5; }
 </head>
 <body>
 <aside class="sidebar">
-    <div class="logo">NOVA AI</div>
+    <div class="logo">EKO AI</div>
     <button class="newchat" onclick="newChat()">+ Yeni sohbet</button>
 </aside>
-
 <main class="main">
-<header>NOVA AI <span class="status">● Çevrimiçi</span></header>
-
+<header>EKO AI <span class="status">● Çevrimiçi</span></header>
 <div id="messages">
     <div class="welcome" id="welcome">
-        <h1>NOVA AI</h1>
+        <h1>EKO AI</h1>
         <p>Merhaba! Sana nasıl yardımcı olabilirim?</p>
     </div>
 </div>
-
 <footer>
 <form id="chatForm">
-    <input id="msg" placeholder="Mesajını buraya yaz..." autocomplete="off">
+    <input id="msg" placeholder="EKO AI'ye mesaj yaz..." autocomplete="off">
     <button class="send" id="sendBtn" type="submit">Gönder</button>
 </form>
 </footer>
 </main>
-
 <script>
 const messagesBox = document.getElementById("messages");
 const inputBox = document.getElementById("msg");
 const sendButton = document.getElementById("sendBtn");
-
 let chatHistory = [];
 
 function addMessage(text, type) {
@@ -121,18 +117,16 @@ function addMessage(text, type) {
     return div;
 }
 
-document.getElementById("chatForm").addEventListener("submit", async function(event) {
+document.getElementById("chatForm").addEventListener("submit", async event => {
     event.preventDefault();
-
     const message = inputBox.value.trim();
     if (!message || sendButton.disabled) return;
 
     inputBox.value = "";
     addMessage(message, "user");
-
     chatHistory.push({role: "user", content: message});
 
-    const replyBox = addMessage("NOVA AI düşünüyor...", "ai");
+    const replyBox = addMessage("EKO AI düşünüyor...", "ai");
     sendButton.disabled = true;
 
     try {
@@ -141,7 +135,6 @@ document.getElementById("chatForm").addEventListener("submit", async function(ev
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({messages: chatHistory})
         });
-
         const data = await response.json();
 
         if (!response.ok) {
@@ -164,100 +157,85 @@ function newChat() {
     chatHistory = [];
     messagesBox.innerHTML = `
         <div class="welcome" id="welcome">
-            <h1>NOVA AI</h1>
+            <h1>EKO AI</h1>
             <p>Merhaba! Sana nasıl yardımcı olabilirim?</p>
-        </div>
-    `;
+        </div>`;
 }
 </script>
 </body>
 </html>
 """
 
-
 @app.route("/")
 def home():
-  return render_template_string(HTML)
-
+    return render_template_string(HTML)
 
 @app.route("/chat", methods=["POST"])
 def chat():
-  data = request.get_json(silent=True) or {}
-  messages = data.get("messages")
+    data = request.get_json(silent=True) or {}
+    messages = data.get("messages")
 
-  if not isinstance(messages, list) or not messages:
-    return jsonify({"error": "Mesaj alınamadı."}), 400
+    if not isinstance(messages, list) or not messages:
+        return jsonify({"error": "Mesaj alınamadı."}), 400
 
-  api_url = os.environ.get("AI_API_URL", "").strip()
-  api_key = os.environ.get("AI_API_KEY", "").strip()
+    api_url = os.environ.get("AI_API_URL", "").strip()
+    api_key = os.environ.get("AI_API_KEY", "").strip()
 
-  if not api_url or not api_key:
-    return jsonify({"error": "Render API ayarları eksik."}), 503
+    if not api_url or not api_key:
+        return jsonify({"error": "API ayarları eksik."}), 503
 
-  clean_messages = [{
-      "role": "system",
-      "content": (
-          "Sen NOVA AI adlı yardımcı bir yapay zekâsın. Türkçe ve anlaşılır"
-          " cevaplar ver."
-      ),
-  }]
+    clean_messages = [{
+        "role": "system",
+        "content": "Sen EKO AI adlı yardımcı bir yapay zekâsın. Türkçe, doğal ve anlaşılır cevaplar ver."
+    }]
 
-  for item in messages[-20:]:
-    if isinstance(item, dict):
-      role = item.get("role")
-      content = item.get("content")
-      if role in ("user", "assistant") and isinstance(content, str):
-        clean_messages.append({"role": role, "content": content[:8000]})
+    for item in messages[-20:]:
+        if isinstance(item, dict):
+            role = item.get("role")
+            content = item.get("content")
+            if role in ("user", "assistant") and isinstance(content, str):
+                clean_messages.append({
+                    "role": role,
+                    "content": content[:8000]
+                })
 
-  if len(clean_messages) == 1:
-    return jsonify({"error": "Geçerli mesaj bulunamadı."}), 400
+    if len(clean_messages) == 1:
+        return jsonify({"error": "Geçerli mesaj bulunamadı."}), 400
 
-  try:
-    response = requests.post(
-        api_url,
-        headers={
-            "Authorization": "Bearer " + api_key,
-            "Content-Type": "application/json",
-        },
-        json={
-            "model": "@cf/meta/llama-3.1-8b-instruct",
-            "messages": clean_messages,
-            "max_tokens": 700,
-        },
-        timeout=120,
-    )
+    try:
+        response = requests.post(
+            api_url,
+            headers={
+                "Authorization": "Bearer " + api_key,
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": "@cf/meta/llama-3.1-8b-instruct",
+                "messages": clean_messages,
+                "max_tokens": 700
+            },
+            timeout=120
+        )
 
-    if not response.ok:
-      return jsonify({"error": "AI API hatası: " + str(response.status_code)}), 502
+        if not response.ok:
+            return jsonify({
+                "error": "Cloudflare API hatası: " + str(response.status_code)
+            }), 502
 
-    result = response.json()
-
-    # Güvenli yanıt okuma (Hem OpenAI formatı hem Cloudflare uyumlu)
-    reply = None
-    if isinstance(result, dict):
-      try:
+        result = response.json()
         reply = result["choices"][0]["message"]["content"]
-      except (KeyError, IndexError, TypeError):
-        pass
 
-      if not reply:
-        try:
-          reply = result["result"]["response"]
-        except (KeyError, TypeError):
-          pass
+        if not isinstance(reply, str) or not reply.strip():
+            return jsonify({"error": "Yapay zekâ boş cevap verdi."}), 502
 
-    if not isinstance(reply, str) or not reply.strip():
-      return jsonify({"error": "Yapay zekâ boş cevap verdi."}), 502
+        return jsonify({"reply": reply})
 
-    return jsonify({"reply": reply})
-
-  except requests.Timeout:
-    return jsonify({"error": "Yanıt zaman aşımına uğradı."}), 504
-  except requests.RequestException:
-    return jsonify({"error": "Cloudflare bağlantı hatası."}), 502
-  except (ValueError, KeyError, IndexError, TypeError):
-    return jsonify({"error": "API cevabı okunamadı."}), 502
-
+    except requests.Timeout:
+        return jsonify({"error": "Yanıt zaman aşımına uğradı."}), 504
+    except requests.RequestException:
+        return jsonify({"error": "Cloudflare bağlantı hatası."}), 502
+    except (ValueError, KeyError, IndexError, TypeError):
+        return jsonify({"error": "API cevabı okunamadı."}), 502
 
 if __name__ == "__main__":
-  app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
