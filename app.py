@@ -27,9 +27,7 @@ header{
     padding:18px;border-bottom:1px solid #292929;
     font-size:25px;font-weight:bold;
 }
-#messages{
-    flex:1;overflow-y:auto;padding:20px 5px;
-}
+#messages{flex:1;overflow-y:auto;padding:20px 5px}
 .msg{
     padding:14px 17px;margin:12px 0;
     border-radius:15px;max-width:85%;
@@ -37,9 +35,7 @@ header{
 }
 .user{background:#292929;margin-left:auto}
 .bot{background:#151515;margin-right:auto}
-.welcome{
-    text-align:center;margin-top:100px;color:#aaa;
-}
+.welcome{text-align:center;margin-top:100px;color:#aaa}
 form{display:flex;gap:10px;padding:12px 0}
 textarea{
     flex:1;resize:none;height:55px;
@@ -109,6 +105,7 @@ form.addEventListener("submit",async(e)=>{
             headers:{"Content-Type":"application/json"},
             body:JSON.stringify({messages:chatHistory})
         });
+
         const data=await response.json();
 
         if(!response.ok){
@@ -117,6 +114,7 @@ form.addEventListener("submit",async(e)=>{
 
         addMessage(data.reply,"bot");
         chatHistory.push({role:"assistant",content:data.reply});
+
     }catch(error){
         addMessage("Hata: "+error.message,"bot");
     }finally{
@@ -134,6 +132,7 @@ form.addEventListener("submit",async(e)=>{
 def home():
     return render_template_string(HTML)
 
+
 @app.route("/chat", methods=["POST"])
 def chat():
     data=request.get_json(silent=True) or {}
@@ -142,7 +141,6 @@ def chat():
     if not isinstance(messages,list) or not messages:
         return jsonify({"error":"Mesaj bulunamadı."}),400
 
-    api_url=os.environ.get("AI_API_URL","").strip()
     api_key=os.environ.get("AI_API_KEY","").strip()
     account_id=os.environ.get("CLOUDFLARE_ACCOUNT_ID","").strip()
 
@@ -151,18 +149,23 @@ def chat():
 
     api_url=(
         "https://api.cloudflare.com/client/v4/accounts/"
-        +account_id+"/ai/v1/chat/completions"
+        + account_id
+        + "/ai/v1/chat/completions"
     )
 
     clean_messages=[{
         "role":"system",
-        "content":"Sen EKO AI adlı yardımcı bir yapay zekâsın. Türkçe, doğal ve anlaşılır cevaplar ver."
+        "content":(
+            "Sen EKO AI adlı yardımcı bir yapay zekâsın. "
+            "Türkçe, doğal, anlaşılır ve doğru cevaplar ver."
+        )
     }]
 
     for item in messages[-20:]:
         if isinstance(item,dict):
             role=item.get("role")
             content=item.get("content")
+
             if role in ("user","assistant") and isinstance(content,str):
                 clean_messages.append({
                     "role":role,
@@ -180,7 +183,7 @@ def chat():
                 "Content-Type":"application/json"
             },
             json={
-                "model":"@cf/meta/llama-3.1-8b-instruct",
+                "model":"@cf/google/gemma-4-26b-a4b-it",
                 "messages":clean_messages,
                 "max_tokens":700
             },
@@ -212,10 +215,16 @@ def chat():
 
     except requests.Timeout:
         return jsonify({"error":"Yanıt zaman aşımına uğradı."}),504
+
     except requests.RequestException:
         return jsonify({"error":"Cloudflare bağlantı hatası."}),502
+
     except (ValueError,KeyError,IndexError,TypeError):
         return jsonify({"error":"API cevabı okunamadı."}),502
 
+
 if __name__=="__main__":
-    app.run(host="0.0.0.0",port=int(os.environ.get("PORT",10000)))
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT",10000))
+    )
