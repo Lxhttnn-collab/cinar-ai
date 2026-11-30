@@ -2,18 +2,19 @@
 from flask import Flask, request, jsonify, render_template_string
 import requests
 import os
+import re
 
 app = Flask(__name__)
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
 
 SYSTEM = """
-Sen EKO AI adlı Türkçe yapay zekâ asistanısın.
-HER ZAMAN TÜRKÇE KONUŞ.
-Farsça ve Arapça cevap verme.
+Sen EKO AI'sın.
+Yalnızca TÜRKÇE konuş.
+Her zaman Türkçe cevap ver.
 Kurucunun Çınar olduğunu bil.
-Yemek tarifleri, yazılım, bilim, eğitim ve genel soruları cevapla.
-Kullanıcıya doğal, anlaşılır ve yardımcı cevaplar ver.
+Yemek tarifleri, yazılım, eğitim, bilim ve genel sorulara cevap ver.
+Kullanıcıya doğal ve anlaşılır cevaplar ver.
 """
 
 HTML = """
@@ -25,7 +26,7 @@ HTML = """
 <title>EKO AI</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#080808;color:white;font-family:Arial}
+body{margin:0;background:#090909;color:white;font-family:Arial}
 header{padding:20px;border-bottom:1px solid #333;font-size:24px;font-weight:bold}
 main{max-width:850px;margin:auto;padding:20px}
 #chat{height:70vh;overflow-y:auto}
@@ -34,7 +35,8 @@ main{max-width:850px;margin:auto;padding:20px}
 .ai{background:#171717;margin-right:15%}
 form{display:flex;gap:10px;margin-top:15px}
 input{flex:1;min-width:0;padding:16px;background:#202020;border:1px solid #444;color:white;border-radius:12px;font-size:16px}
-button{padding:15px;background:white;color:black;border:0;border-radius:12px;font-weight:bold}
+button{padding:15px;background:white;color:black;border:0;border-radius:12px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -69,8 +71,8 @@ if(!message)return;
 add(message,"user");
 input.value="";
 let loading=add("EKO düşünüyor...","ai");
-document.getElementById("send").disabled=true;
-
+let send=document.getElementById("send");
+send.disabled=true;
 try{
 let r=await fetch("/chat",{
 method:"POST",
@@ -82,12 +84,70 @@ loading.textContent=data.reply||data.error||"Cevap alınamadı.";
 }catch(err){
 loading.textContent="Bağlantı hatası!";
 }
-document.getElementById("send").disabled=false;
+send.disabled=false;
 };
 </script>
 </body>
 </html>
 """
+
+def is_turkish_safe(text):
+    # Arapça ve Farsça Unicode karakterlerini engelle
+    return not re.search(r'[\u0600-\u06FF]', text)
+
+def ask_ai(message):
+    token = os.getenv("AI_API_KEY")
+    account = os.getenv("CLOUDFLARE_ACCOUNT_ID")
+
+    if not token or not account:
+        return "Cloudflare API ayarları eksik."
+
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions"
+
+    messages = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": message}
+    ]
+
+    for attempt in range(2):
+        try:
+            response = requests.post(
+                url,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "model": MODEL,
+                    "messages": messages,
+                    "max_tokens": 1200
+                },
+                timeout=110
+            )
+
+            data = response.json()
+
+            if response.status_code != 200:
+                return "Yapay zekâ API hatası: " + str(data)[:300]
+
+            answer = data["choices"][0]["message"]["content"]
+
+            if is_turkish_safe(answer):
+                return answer
+
+            messages.append({
+                "role": "assistant",
+                "content": answer
+            })
+            messages.append({
+                "role": "user",
+                "content": "Önceki cevabın yanlış dildeydi. Aynı soruyu yalnızca Türkçe cevapla."
+            })
+
+        except Exception as e:
+            return "Bağlantı hatası: " + str(e)
+
+    return "EKO şu anda Türkçe cevap üretemedi. Lütfen tekrar dene."
 
 @app.route("/")
 def home():
@@ -95,47 +155,21 @@ def home():
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    message=request.json.get("message","").strip()
+    data = request.get_json(silent=True) or {}
+    message = data.get("message", "").strip()
+
     if not message:
-        return jsonify({"error":"Mesaj boş olamaz."}),400
+        return jsonify({"error": "Lütfen mesaj yaz."}), 400
 
-    token=os.getenv("AI_API_KEY")
-    account=os.getenv("CLOUDFLARE_ACCOUNT_ID")
-
-    if not token or not account:
-        return jsonify({"error":"Cloudflare anahtarları eksik!"}),500
-
-    url=f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions"
-
-    try:
-        r=requests.post(
-            url,
-            headers={"Authorization":f"Bearer {token}"},
-            json={
-                "model":MODEL,
-                "messages":[
-                    {"role":"system","content":SYSTEM},
-                    {"role":"user","content":message}
-                ],
-                "max_tokens":1200
-            },
-            timeout=110
-        )
-
-        data=r.json()
-
-        if r.status_code!=200:
-            return jsonify({"error":str(data)[:500]}),502
-
-        answer=data["choices"][0]["message"]["content"]
-        return jsonify({"reply":answer})
-
-    except Exception as e:
-        return jsonify({"error":str(e)}),500
+    return jsonify({"reply": ask_ai(message)})
 
 @app.route("/health")
 def health():
-    return jsonify({"status":"online","name":"EKO AI","model":MODEL})
+    return jsonify({
+        "status": "online",
+        "name": "EKO AI",
+        "model": MODEL
+    })
 
-if __name__=="__main__":
-    app.run(host="0.0.0.0",port=int(os.getenv("PORT",5000)))
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", 5000)))
