@@ -10,142 +10,167 @@ ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID")
 MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
 SYSTEM_PROMPT = """
-Senin adın EKO AI.
-
-KURUCU KİMLİĞİN:
-Senin kurucun Çınar'dır.
-Çınar seni tasarlayan ve geliştiren kişidir.
-Çınar senin kurucundur.
-Biri sana seni kimin yaptığını sorarsa:
-"EKO AI'nin kurucusu Çınar'dır." diye cevap ver.
-
-Çınar sana yazdığında onun kurucun olduğunu bil.
-Kullanıcıya Türkçe cevap ver.
-Samimi, akıllı, saygılı ve anlaşılır ol.
-Sorulara doğrudan cevap ver.
-Yemek tariflerini malzemeleri ve yapılışlarıyla anlat.
-Matematik sorularını adım adım çöz.
-Kodlama sorularında çalışan örnekler sun.
-Bilmediğin şeyleri uydurma.
+Sen EKO AI'sin.
+Kurucunun adı Çınar'dır.
+Çınar seni geliştiren ve oluşturan kişidir.
+Seni kimin kurduğunu soranlara EKO AI'nin kurucusunun Çınar olduğunu söyle.
+Türkçe konuş.
+Samimi, doğal, akıllı ve yardımsever ol.
+Yemek tariflerini malzemeler ve yapılışlarıyla anlat.
+Kodlama, matematik, okul ve genel kültür sorularını cevapla.
+Bilmediğin bilgileri uydurma.
 """
 
-HTML = """
+HTML = r"""
 <!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EKO AI</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EKO AI PRO</title>
 <style>
 *{box-sizing:border-box}
-body{
-margin:0;background:#090909;color:white;
-font-family:Arial,sans-serif;height:100vh;
-display:flex;justify-content:center
-}
-.app{width:100%;max-width:1000px;height:100vh;
-display:flex;flex-direction:column;padding:18px}
-header{padding:18px;border-bottom:1px solid #292929;
-display:flex;align-items:center;gap:12px}
-.logo{width:42px;height:42px;border-radius:14px;
-background:white;color:black;display:grid;
-place-items:center;font-weight:bold;font-size:23px}
-header h2{margin:0}
-header small{color:#888}
-#messages{flex:1;overflow-y:auto;padding:20px 5px}
-.msg{padding:14px 17px;border-radius:17px;
-margin:12px 0;max-width:85%;line-height:1.6;
-white-space:pre-wrap;overflow-wrap:anywhere}
-.user{background:#252525;margin-left:auto}
+body{margin:0;background:#090909;color:#fff;font-family:Arial,sans-serif}
+.app{height:100dvh;display:flex;overflow:hidden}
+.sidebar{width:265px;background:#111;border-right:1px solid #292929;padding:18px;display:flex;flex-direction:column;transition:.2s}
+.brand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:bold;margin-bottom:28px}
+.logo{background:#fff;color:#000;width:39px;height:39px;border-radius:13px;display:grid;place-items:center}
+.new{width:100%;padding:13px;background:#fff;color:#000;border:0;border-radius:12px;font-weight:bold;cursor:pointer}
+.section{color:#777;font-size:12px;margin:25px 5px 10px}
+.history{flex:1;overflow:auto}
+.chat-item{padding:12px;border-radius:9px;color:#bbb;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.chat-item:hover,.chat-item.active{background:#252525;color:white}
+.bottom{border-top:1px solid #292929;padding-top:15px;color:#888;font-size:12px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:65px;border-bottom:1px solid #292929;display:flex;align-items:center;padding:0 22px;gap:12px}
+.top-title{font-weight:bold;flex:1}
+.iconbtn{background:#1b1b1b;color:white;border:1px solid #333;border-radius:10px;padding:10px;cursor:pointer}
+.messages{flex:1;overflow:auto;padding:25px 16px}
+.welcome{max-width:650px;margin:12vh auto;text-align:center}
+.welcome h1{font-size:42px;margin-bottom:10px}
+.welcome p{color:#888}
+.suggestions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:28px}
+.suggestion{background:#151515;border:1px solid #333;color:#ccc;border-radius:12px;padding:12px;cursor:pointer}
+.msg{max-width:760px;margin:15px auto;padding:15px 18px;border-radius:16px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:#252525;margin-right:max(0px,calc((100% - 760px)/2))}
 .bot{background:#141414;border:1px solid #292929}
-.welcome{text-align:center;margin:80px auto;color:#aaa}
-.welcome h1{font-size:38px;color:white}
-form{display:flex;gap:10px;padding:12px;
-background:#151515;border:1px solid #333;
-border-radius:18px}
-input{flex:1;min-width:0;background:transparent;
-border:0;outline:0;color:white;font-size:16px}
-button{background:white;color:black;border:0;
-border-radius:12px;padding:13px 19px;
-font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5}
-footer{text-align:center;color:#666;font-size:11px;padding:12px}
+.composer-area{padding:12px 18px 20px}
+.composer{max-width:780px;margin:auto;display:flex;gap:10px;padding:10px;background:#171717;border:1px solid #363636;border-radius:17px}
+.composer input{flex:1;min-width:0;background:none;border:0;outline:0;color:white;font-size:16px;padding:8px}
+.send{background:#fff;color:#000;border:0;border-radius:12px;padding:12px 17px;font-weight:bold;cursor:pointer}
+.hint{text-align:center;color:#666;font-size:11px;margin-top:9px}
+.hidden{display:none}
+@media(max-width:650px){
+.sidebar{position:absolute;z-index:5;height:100%;left:-270px}
+.sidebar.open{left:0}
+.welcome h1{font-size:32px}
+.messages{padding:15px 10px}
+.composer-area{padding:10px}
+}
 </style>
 </head>
 <body>
 <div class="app">
-<header>
-<div class="logo">E</div>
-<div><h2>EKO AI</h2><small>Yapay zekâ asistanın</small></div>
-</header>
+<aside class="sidebar" id="sidebar">
+<div class="brand"><div class="logo">E</div>EKO AI</div>
+<button class="new" onclick="newChat()">＋ Yeni sohbet</button>
+<div class="section">SOHBETLER</div>
+<div class="history" id="history"></div>
+<div class="bottom">EKO AI PRO<br>Kurucu: Çınar</div>
+</aside>
 
-<div id="messages">
+<main class="main">
+<div class="top">
+<button class="iconbtn" onclick="toggleMenu()">☰</button>
+<div class="top-title">EKO AI <span style="color:#777;font-size:12px">PRO</span></div>
+<button class="iconbtn" onclick="newChat()">＋</button>
+</div>
+<div class="messages" id="messages">
 <div class="welcome" id="welcome">
-<h1>Merhaba!</h1>
-<p>Ben EKO AI. Bugün sana nasıl yardımcı olabilirim?</p>
+<div class="logo" style="margin:auto;width:60px;height:60px;font-size:28px">E</div>
+<h1>Nasıl yardımcı olabilirim?</h1>
+<p>Ben EKO AI. Sorularını bekliyorum.</p>
+<div class="suggestions">
+<button class="suggestion" onclick="suggest('Bana baklava tarifi ver')">🍰 Baklava tarifi</button>
+<button class="suggestion" onclick="suggest('Python öğrenmeye başlamak istiyorum')">💻 Python öğren</button>
+<button class="suggestion" onclick="suggest('Bana ilginç bilgiler anlat')">✨ İlginç bilgiler</button>
 </div>
 </div>
-
-<form id="form">
-<input id="input" placeholder="EKO AI'ye bir şey sor..." autocomplete="off">
-<button id="send">Gönder</button>
+</div>
+<div class="composer-area">
+<form class="composer" id="form">
+<input id="input" placeholder="EKO AI'ye mesaj yaz..." autocomplete="off">
+<button class="send" id="send">➤</button>
 </form>
-<footer>EKO AI • Çınar tarafından geliştirildi</footer>
+<div class="hint">EKO AI bazen hata yapabilir. Önemli bilgileri kontrol et.</div>
+</div>
+</main>
 </div>
 
 <script>
 const messages=document.getElementById("messages");
 const input=document.getElementById("input");
-const form=document.getElementById("form");
-const send=document.getElementById("send");
-let history=[];
+const historyBox=document.getElementById("history");
+let chats=JSON.parse(localStorage.getItem("eko_pro_chats")||"[]");
+let active=0;
+let busy=false;
 
+function save(){localStorage.setItem("eko_pro_chats",JSON.stringify(chats));renderHistory()}
+function newChat(){
+if(busy)return;
+chats.unshift({id:Date.now(),title:"Yeni sohbet",messages:[]});
+active=0;save();renderChat();
+}
+function renderHistory(){
+historyBox.innerHTML="";
+chats.forEach((chat,i)=>{
+const item=document.createElement("div");
+item.className="chat-item"+(i===active?" active":"");
+item.textContent=chat.title;
+item.onclick=()=>{active=i;renderHistory();renderChat();document.getElementById("sidebar").classList.remove("open")};
+const del=document.createElement("button");
+del.textContent=" ×";del.className="iconbtn";del.style.float="right";
+del.onclick=e=>{e.stopPropagation();chats.splice(i,1);if(active>=chats.length)active=Math.max(0,chats.length-1);save();renderChat()};
+item.appendChild(del);historyBox.appendChild(item);
+});
+}
 function addMessage(text,type){
 document.getElementById("welcome")?.remove();
 const div=document.createElement("div");
-div.className="msg "+type;
-div.textContent=text;
-messages.appendChild(div);
-messages.scrollTop=messages.scrollHeight;
+div.className="msg "+type;div.textContent=text;
+messages.appendChild(div);messages.scrollTop=messages.scrollHeight;
+return div;
 }
+function renderChat(){
+messages.innerHTML="";
+if(!chats.length){messages.innerHTML='<div class="welcome" id="welcome"><h1>Merhaba!</h1><p>EKO AI ile sohbete başla.</p></div>';return}
+chats[active].messages.forEach(m=>addMessage(m.content,m.role==="user"?"user":"bot"));
+}
+function suggest(text){input.value=text;document.getElementById("form").requestSubmit()}
+function toggleMenu(){document.getElementById("sidebar").classList.toggle("open")}
 
-form.addEventListener("submit",async(e)=>{
+document.getElementById("form").addEventListener("submit",async e=>{
 e.preventDefault();
-const text=input.value.trim();
-if(!text)return;
-
-addMessage(text,"user");
-history.push({role:"user",content:text});
-input.value="";
-send.disabled=true;
-send.textContent="...";
-
-const loading=document.createElement("div");
-loading.className="msg bot";
-loading.textContent="EKO düşünüyor...";
-messages.appendChild(loading);
-
+if(busy)return;
+const text=input.value.trim();if(!text)return;
+if(!chats.length)newChat();
+const chat=chats[active];
+if(!chat.messages.length)chat.title=text.slice(0,30);
+chat.messages.push({role:"user",content:text});
+addMessage(text,"user");input.value="";busy=true;
+const loading=addMessage("EKO düşünüyor...","bot");
+document.getElementById("send").disabled=true;
 try{
-const response=await fetch("/chat",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({messages:history})
+const res=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:chat.messages})});
+const data=await res.json();
+if(!res.ok)throw Error(data.error||"Sunucu hatası");
+loading.textContent=data.reply;
+chat.messages.push({role:"assistant",content:data.reply});
+save();
+}catch(err){loading.textContent="Hata: "+err.message}
+finally{busy=false;document.getElementById("send").disabled=false;input.focus()}
 });
-const data=await response.json();
-loading.remove();
-
-if(!response.ok)throw new Error(data.error||"Sunucu hatası");
-
-const answer=data.reply;
-addMessage(answer,"bot");
-history.push({role:"assistant",content:answer});
-}catch(error){
-loading.textContent="Hata: "+error.message;
-}
-send.disabled=false;
-send.textContent="Gönder";
-input.focus();
-});
+renderHistory();renderChat();
 </script>
 </body>
 </html>
@@ -157,61 +182,34 @@ def home():
 
 @app.route("/health")
 def health():
-    return jsonify({"status":"ok","name":"EKO AI"})
+    return jsonify({"status":"ok","name":"EKO AI PRO"})
 
 @app.route("/chat", methods=["POST"])
 def chat():
     if not API_KEY or not ACCOUNT_ID:
-        return jsonify({"error":"API anahtarı veya hesap ID eksik."}), 500
+        return jsonify({"error":"Cloudflare ayarları eksik."}),500
 
-    data = request.get_json(silent=True) or {}
-    messages = data.get("messages", [])
+    data=request.get_json(silent=True) or {}
+    messages=data.get("messages",[])
+    safe=[{"role":"system","content":SYSTEM_PROMPT}]
 
-    safe_messages = [
-        {"role":"system","content":SYSTEM_PROMPT}
-    ]
+    for m in messages[-12:]:
+        if m.get("role") in ("user","assistant") and isinstance(m.get("content"),str):
+            safe.append({"role":m["role"],"content":m["content"][:5000]})
 
-    for message in messages[-12:]:
-        role = message.get("role")
-        content = message.get("content")
-        if role in ("user", "assistant") and isinstance(content, str):
-            safe_messages.append({
-                "role":role,
-                "content":content[:5000]
-            })
-
-    url = (
-        "https://api.cloudflare.com/client/v4/accounts/"
-        + ACCOUNT_ID
-        + "/ai/v1/chat/completions"
-    )
+    url=f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1/chat/completions"
 
     try:
-        result = requests.post(
-            url,
-            headers={
-                "Authorization":"Bearer " + API_KEY,
-                "Content-Type":"application/json"
-            },
-            json={
-                "model":MODEL,
-                "messages":safe_messages,
-                "max_tokens":1200
-            },
-            timeout=100
-        )
-
-        result.raise_for_status()
-        answer = result.json()["choices"][0]["message"]["content"]
-
+        r=requests.post(url,headers={"Authorization":f"Bearer {API_KEY}","Content-Type":"application/json"},json={"model":MODEL,"messages":safe,"max_tokens":1200},timeout=100)
+        r.raise_for_status()
+        answer=r.json()["choices"][0]["message"]["content"]
         return jsonify({"reply":answer})
-
     except requests.RequestException:
         app.logger.exception("Cloudflare bağlantı hatası")
-        return jsonify({"error":"Yapay zekâ sunucusuna bağlanılamadı."}), 502
-    except (ValueError, KeyError, IndexError, TypeError):
-        app.logger.exception("Yapay zekâ yanıtı okunamadı")
-        return jsonify({"error":"Yapay zekâ yanıtı okunamadı."}), 502
+        return jsonify({"error":"Yapay zekâ sunucusuna bağlanılamadı."}),502
+    except (ValueError,KeyError,IndexError,TypeError):
+        app.logger.exception("Yanıt okunamadı")
+        return jsonify({"error":"Yapay zekâ yanıtı okunamadı."}),502
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.getenv("PORT",5000)))
+if __name__=="__main__":
+    app.run(host="0.0.0.0",port=int(os.getenv("PORT",5000)))
