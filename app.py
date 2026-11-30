@@ -1,16 +1,15 @@
 
-from flask import Flask, request, jsonify, render_template_string
+from flask import Flask, request, jsonify, render_template_string, Response, stream_with_context
 import requests
 import os
-import re
-import hashlib
 import uuid
+import hashlib
+import json
 from datetime import datetime, timezone
 
 app = Flask(__name__)
 
 MODEL = "@cf/zai-org/glm-4.7-flash"
-
 CF_TOKEN = os.getenv("AI_API_KEY")
 CF_ACCOUNT = os.getenv("CLOUDFLARE_ACCOUNT_ID")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
@@ -20,9 +19,10 @@ SYSTEM = """
 Sen EKO AI'sın.
 Her zaman Türkçe cevap ver.
 Kurucunun Çınar olduğunu bil.
-Doğal, anlaşılır ve yardımcı ol.
-Yemek tarifleri, yazılım, bilim, eğitim ve genel konularda yardımcı ol.
+Doğal, samimi ve anlaşılır konuş.
+Basit sorulara kısa, zor sorulara açıklayıcı cevap ver.
 Kullanıcının kayıtlı hafıza bilgilerini uygun olduğunda kullan.
+Yemek, yazılım, bilim, eğitim ve genel konularda yardımcı ol.
 """
 
 HTML = r"""
@@ -31,12 +31,12 @@ HTML = r"""
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EKO AI | Intelligence</title>
+<title>EKO AI</title>
 <style>
 *{box-sizing:border-box}
 :root{--gold:#e6c77a;--bg:#08090d}
 body{margin:0;background:var(--bg);color:white;font-family:Arial,sans-serif;overflow:hidden}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,#5c482326,transparent 55%),radial-gradient(ellipse at 100% 100%,#3b2d2220,transparent 40%)}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,#5c482326,transparent 55%)}
 .layout{height:100dvh;display:flex;position:relative}
 aside{width:270px;background:#0d0e13;border-right:1px solid #ffffff12;padding:25px;display:flex;flex-direction:column}
 .brand{font-size:27px;font-weight:900;letter-spacing:4px;color:var(--gold)}
@@ -51,7 +51,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column}
 .online i{display:inline-block;width:7px;height:7px;background:#8cd4a2;border-radius:50%;margin-right:7px}
 #chat{flex:1;overflow:auto;max-width:950px;width:100%;margin:auto;padding:30px}
 .welcome{text-align:center;margin:10vh auto 40px}
-.symbol{width:88px;height:88px;border:1px solid #c5a45c88;border-radius:28px;display:grid;place-items:center;margin:auto auto 28px;font-size:40px;color:var(--gold);box-shadow:0 0 65px #d4ad5120;transform:rotate(-5deg)}
+.symbol{width:88px;height:88px;border:1px solid #c5a45c88;border-radius:28px;display:grid;place-items:center;margin:auto auto 28px;font-size:40px;color:var(--gold);box-shadow:0 0 65px #d4ad5120}
 .welcome h1{font-size:clamp(35px,5vw,58px);margin:0;letter-spacing:-2px}
 .welcome h1 span{color:var(--gold)}
 .welcome p{color:#85858d;font-size:15px;margin-top:16px}
@@ -59,10 +59,10 @@ main{flex:1;min-width:0;display:flex;flex-direction:column}
 .suggestions button{background:#ffffff08;border:1px solid #ffffff16;color:#c9c9cd;padding:12px 16px;border-radius:12px;cursor:pointer}
 .msg{display:flex;gap:14px;margin:25px 0;line-height:1.8}
 .avatar{width:38px;height:38px;flex-shrink:0;border-radius:13px;display:grid;place-items:center;background:#29251b;color:var(--gold);border:1px solid #c5a45c55}
-.user .avatar{display:none}
+.user .avatar{background:#252630;color:white;border-color:#ffffff20}
 .content{padding:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#e3e3e6}
 .composer{width:100%;max-width:950px;margin:0 auto;padding:15px 30px 25px}
-form{display:flex;gap:12px;padding:9px;background:#14151d;border:1px solid #c5a45c55;border-radius:18px;box-shadow:0 15px 50px #0008}
+form{display:flex;gap:12px;padding:9px;background:#14151d;border:1px solid #c5a45c55;border-radius:18px}
 input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:white;padding:13px;font-size:15px}
 .send{width:48px;height:48px;border:0;border-radius:13px;background:linear-gradient(135deg,#f2d894,#a98239);color:#15110a;font-size:23px;cursor:pointer}
 .hint{text-align:center;font-size:11px;color:#65656e;margin-top:14px}
@@ -87,11 +87,11 @@ aside{width:65px;padding:15px 8px;align-items:center}
 <div class="layout">
 <aside>
 <div class="brand">✦ EKO<small>ARTIFICIAL INTELLIGENCE</small></div>
-<button class="new" onclick="newChat()">＋　Yeni sohbet başlat</button>
+<button class="new" onclick="newChat()">＋ Yeni sohbet başlat</button>
 <div class="sidebottom">
 <div>✧ Akıllı asistan</div>
 <div>✧ Kalıcı hafıza</div>
-<div>✧ EKO Intelligence</div>
+<div>✧ Hızlı cevap sistemi</div>
 <div class="profile">✦ EKO AI<br><span style="color:#777">Personal Assistant</span></div>
 </div>
 </aside>
@@ -117,7 +117,7 @@ aside{width:65px;padding:15px 8px;align-items:center}
 <input id="message" placeholder="EKO'ya bir şey danış..." autocomplete="off">
 <button class="send" id="send">↑</button>
 </form>
-<div class="hint">EKO AI • Kalıcı hafıza aktif</div>
+<div class="hint">EKO AI • Hızlı cevap sistemi aktif</div>
 </div>
 </main>
 </div>
@@ -143,7 +143,7 @@ let row=document.createElement("div");
 row.className="msg "+who;
 let av=document.createElement("div");
 av.className="avatar";
-av.textContent=who==="user"?"":"✦";
+av.textContent=who==="user"?"Ç":"✦";
 let c=document.createElement("div");
 c.className="content";
 c.textContent=text;
@@ -160,20 +160,40 @@ if(!message)return;
 
 add(message,"user");
 input.value="";
-let answer=add("EKO düşünüyor...","ai");
+let answer=add("","ai");
 let send=document.getElementById("send");
 send.disabled=true;
 
 try{
-let r=await fetch("/chat",{
+const response=await fetch("/chat",{
 method:"POST",
 headers:{"Content-Type":"application/json"},
 body:JSON.stringify({message,owner_id:ownerId})
 });
-let d=await r.json();
-answer.textContent=d.reply||d.error||"Cevap alınamadı.";
+
+const type=response.headers.get("content-type")||"";
+
+if(!response.ok){
+const error=await response.json();
+answer.textContent=error.error||"Bir hata oluştu.";
+}else if(type.includes("text/plain")){
+const reader=response.body.getReader();
+const decoder=new TextDecoder();
+let first=true;
+
+while(true){
+const {value,done}=await reader.read();
+if(done)break;
+if(first){answer.textContent="";first=false;}
+answer.textContent+=decoder.decode(value,{stream:true});
+chat.scrollTop=chat.scrollHeight;
+}
+}else{
+const data=await response.json();
+answer.textContent=data.reply||"Cevap alınamadı.";
+}
 }catch(err){
-answer.textContent="Bağlantı hatası.";
+answer.textContent="Bağlantı hatası. Tekrar deneyebilirsin.";
 }
 send.disabled=false;
 input.focus();
@@ -190,34 +210,35 @@ def headers():
         "Content-Type": "application/json"
     }
 
-def valid_owner(owner_id):
+def valid_owner(value):
     try:
-        return str(uuid.UUID(owner_id))
+        return str(uuid.UUID(value))
     except (ValueError, TypeError, AttributeError):
         return None
 
-def get_memories(owner_id):
+def get_memories(owner):
     if not SUPABASE_URL or not SUPABASE_KEY:
         return []
+
     try:
         r = requests.get(
             f"{SUPABASE_URL}/rest/v1/eko_memories",
             headers=headers(),
             params={
-                "select": "memory_key,memory_value",
-                "owner_id": f"eq.{owner_id}",
+                "select": "memory_value",
+                "owner_id": f"eq.{owner}",
                 "order": "updated_at.desc",
-                "limit": "20"
+                "limit": "15"
             },
-            timeout=15
+            timeout=8
         )
         r.raise_for_status()
         return r.json()
     except Exception as e:
-        app.logger.error("Hafıza okuma hatası: %s", e)
+        app.logger.warning("Hafıza okunamadı: %s", e)
         return []
 
-def save_memory(owner_id, value):
+def save_memory(owner, value):
     if not SUPABASE_URL or not SUPABASE_KEY:
         return False
 
@@ -234,20 +255,20 @@ def save_memory(owner_id, value):
             },
             params={"on_conflict": "owner_id,memory_key"},
             json={
-                "owner_id": owner_id,
+                "owner_id": owner,
                 "memory_key": key,
                 "memory_value": value,
                 "updated_at": datetime.now(timezone.utc).isoformat()
             },
-            timeout=15
+            timeout=8
         )
         r.raise_for_status()
         return True
     except Exception as e:
-        app.logger.error("Hafıza kaydetme hatası: %s", e)
+        app.logger.error("Hafıza kaydedilemedi: %s", e)
         return False
 
-def delete_memory(owner_id, value):
+def delete_memory(owner, value):
     if not SUPABASE_URL or not SUPABASE_KEY:
         return False
 
@@ -260,23 +281,24 @@ def delete_memory(owner_id, value):
             f"{SUPABASE_URL}/rest/v1/eko_memories",
             headers=headers(),
             params={
-                "owner_id": f"eq.{owner_id}",
+                "owner_id": f"eq.{owner}",
                 "memory_key": f"eq.{key}"
             },
-            timeout=15
+            timeout=8
         )
         r.raise_for_status()
         return True
     except Exception as e:
-        app.logger.error("Hafıza silme hatası: %s", e)
+        app.logger.error("Hafıza silinemedi: %s", e)
         return False
 
-def ask_ai(message, memories):
+def stream_ai(message, memories):
     if not CF_TOKEN or not CF_ACCOUNT:
-        return "Cloudflare API ayarları eksik."
+        yield "Cloudflare API ayarları eksik."
+        return
 
     memory_text = "\n".join(
-        f"- {item['memory_value']}" for item in memories
+        "- " + item["memory_value"] for item in memories
     )
 
     system = SYSTEM
@@ -289,7 +311,7 @@ def ask_ai(message, memories):
     )
 
     try:
-        r = requests.post(
+        with requests.post(
             url,
             headers={"Authorization": f"Bearer {CF_TOKEN}"},
             json={
@@ -298,26 +320,48 @@ def ask_ai(message, memories):
                     {"role": "system", "content": system},
                     {"role": "user", "content": message}
                 ],
-                "max_tokens": 1200
+                "max_tokens": 700,
+                "stream": True
             },
-            timeout=110
-        )
+            stream=True,
+            timeout=(10, 90)
+        ) as r:
 
-        data = r.json()
-        if r.status_code != 200:
-            app.logger.error("AI API hatası: %s", data)
-            return "Yapay zekâ servisi şu anda hata verdi."
+            if r.status_code != 200:
+                yield "AI servisi hata verdi. Lütfen tekrar dene."
+                return
 
-        answer = data["choices"][0]["message"]["content"]
+            for line in r.iter_lines(decode_unicode=True):
+                if not line:
+                    continue
 
-        if re.search(r"[\u0600-\u06FF]", answer):
-            return "EKO şu anda Türkçe cevap üretemedi. Tekrar deneyebilirsin."
+                if isinstance(line, bytes):
+                    line = line.decode("utf-8", errors="ignore")
 
-        return answer
+                if not line.startswith("data:"):
+                    continue
 
+                raw = line[5:].strip()
+                if raw == "[DONE]":
+                    break
+
+                try:
+                    data = json.loads(raw)
+                    content = (
+                        data.get("choices", [{}])[0]
+                        .get("delta", {})
+                        .get("content", "")
+                    )
+                    if content:
+                        yield content
+                except (ValueError, IndexError, KeyError):
+                    continue
+
+    except requests.Timeout:
+        yield "\n\nYanıt zaman aşımına uğradı. Tekrar deneyebilirsin."
     except Exception as e:
         app.logger.error("AI bağlantı hatası: %s", e)
-        return "Yapay zekâ bağlantısında bir sorun oluştu."
+        yield "\n\nBağlantı sorunu oluştu."
 
 @app.route("/")
 def home():
@@ -327,12 +371,12 @@ def home():
 def chat_route():
     data = request.get_json(silent=True) or {}
     message = data.get("message", "").strip()
-    owner_id = valid_owner(data.get("owner_id"))
+    owner = valid_owner(data.get("owner_id"))
 
     if not message:
         return jsonify({"error": "Mesaj yazmalısın."}), 400
 
-    if not owner_id:
+    if not owner:
         return jsonify({"error": "Oturum bilgisi geçersiz."}), 400
 
     lower = message.lower()
@@ -341,8 +385,8 @@ def chat_route():
         if lower.startswith(prefix):
             value = message[len(prefix):].strip()
             if not value:
-                return jsonify({"reply": "Kaydetmem için bilgiyi de yazmalısın."})
-            if save_memory(owner_id, value):
+                return jsonify({"reply": "Kaydetmek istediğin bilgiyi de yaz."})
+            if save_memory(owner, value):
                 return jsonify({"reply": "Bunu hafızama kaydettim! 🧠"})
             return jsonify({"reply": "Hafızaya kaydedemedim. Supabase ayarlarını kontrol et."})
 
@@ -350,21 +394,26 @@ def chat_route():
         if lower.startswith(prefix):
             value = message[len(prefix):].strip()
             if not value:
-                return jsonify({"reply": "Silmek istediğin bilgiyi yazmalısın."})
-            if delete_memory(owner_id, value):
-                return jsonify({"reply": "İlgili hafıza kaydını silme işlemi tamamlandı."})
-            return jsonify({"reply": "Hafıza kaydı silinemedi."})
+                return jsonify({"reply": "Silmek istediğin bilgiyi yaz."})
+            if delete_memory(owner, value):
+                return jsonify({"reply": "İlgili hafıza kaydı silindi."})
+            return jsonify({"reply": "Kayıt silinemedi."})
 
-    memories = get_memories(owner_id)
-    answer = ask_ai(message, memories)
-    return jsonify({"reply": answer})
+    memories = get_memories(owner)
+
+    return Response(
+        stream_with_context(stream_ai(message, memories)),
+        content_type="text/plain; charset=utf-8",
+        headers={"X-Accel-Buffering": "no"}
+    )
 
 @app.route("/health")
 def health():
     return jsonify({
         "status": "online",
         "name": "EKO AI",
-        "memory_configured": bool(SUPABASE_URL and SUPABASE_KEY),
+        "memory": bool(SUPABASE_URL and SUPABASE_KEY),
+        "streaming": True,
         "model": MODEL
     })
 
