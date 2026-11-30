@@ -18,12 +18,11 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
 SYSTEM = """
 Sen EKO AI'sın.
-Her zaman Türkçe konuş.
+Her zaman Türkçe cevap ver.
 Kurucunun Çınar olduğunu bil.
-Kullanıcının sana verdiği kayıtlı hafıza bilgilerini dikkate al.
+Doğal, anlaşılır ve yardımcı ol.
 Yemek tarifleri, yazılım, bilim, eğitim ve genel konularda yardımcı ol.
-Doğal, anlaşılır ve gerektiğinde detaylı cevaplar ver.
-Kullanıcıya ait hafıza bilgilerini yalnızca uygun olduğunda kullan.
+Kullanıcının kayıtlı hafıza bilgilerini uygun olduğunda kullan.
 """
 
 HTML = r"""
@@ -60,7 +59,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column}
 .suggestions button{background:#ffffff08;border:1px solid #ffffff16;color:#c9c9cd;padding:12px 16px;border-radius:12px;cursor:pointer}
 .msg{display:flex;gap:14px;margin:25px 0;line-height:1.8}
 .avatar{width:38px;height:38px;flex-shrink:0;border-radius:13px;display:grid;place-items:center;background:#29251b;color:var(--gold);border:1px solid #c5a45c55}
-.user .avatar{background:#252630;color:white;border-color:#ffffff20}
+.user .avatar{display:none}
 .content{padding:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#e3e3e6}
 .composer{width:100%;max-width:950px;margin:0 auto;padding:15px 30px 25px}
 form{display:flex;gap:12px;padding:9px;background:#14151d;border:1px solid #c5a45c55;border-radius:18px;box-shadow:0 15px 50px #0008}
@@ -144,7 +143,7 @@ let row=document.createElement("div");
 row.className="msg "+who;
 let av=document.createElement("div");
 av.className="avatar";
-av.textContent=who==="user"?"Ç":"✦";
+av.textContent=who==="user"?"":"✦";
 let c=document.createElement("div");
 c.className="content";
 c.textContent=text;
@@ -184,7 +183,7 @@ input.focus();
 </html>
 """
 
-def supabase_headers():
+def headers():
     return {
         "apikey": SUPABASE_KEY,
         "Authorization": f"Bearer {SUPABASE_KEY}",
@@ -200,11 +199,10 @@ def valid_owner(owner_id):
 def get_memories(owner_id):
     if not SUPABASE_URL or not SUPABASE_KEY:
         return []
-
     try:
-        response = requests.get(
+        r = requests.get(
             f"{SUPABASE_URL}/rest/v1/eko_memories",
-            headers=supabase_headers(),
+            headers=headers(),
             params={
                 "select": "memory_key,memory_value",
                 "owner_id": f"eq.{owner_id}",
@@ -213,8 +211,8 @@ def get_memories(owner_id):
             },
             timeout=15
         )
-        response.raise_for_status()
-        return response.json()
+        r.raise_for_status()
+        return r.json()
     except Exception as e:
         app.logger.error("Hafıza okuma hatası: %s", e)
         return []
@@ -228,10 +226,10 @@ def save_memory(owner_id, value):
     ).hexdigest()[:24]
 
     try:
-        response = requests.post(
+        r = requests.post(
             f"{SUPABASE_URL}/rest/v1/eko_memories",
             headers={
-                **supabase_headers(),
+                **headers(),
                 "Prefer": "resolution=merge-duplicates,return=minimal"
             },
             params={"on_conflict": "owner_id,memory_key"},
@@ -243,7 +241,7 @@ def save_memory(owner_id, value):
             },
             timeout=15
         )
-        response.raise_for_status()
+        r.raise_for_status()
         return True
     except Exception as e:
         app.logger.error("Hafıza kaydetme hatası: %s", e)
@@ -258,16 +256,16 @@ def delete_memory(owner_id, value):
     ).hexdigest()[:24]
 
     try:
-        response = requests.delete(
+        r = requests.delete(
             f"{SUPABASE_URL}/rest/v1/eko_memories",
-            headers=supabase_headers(),
+            headers=headers(),
             params={
                 "owner_id": f"eq.{owner_id}",
                 "memory_key": f"eq.{key}"
             },
             timeout=15
         )
-        response.raise_for_status()
+        r.raise_for_status()
         return True
     except Exception as e:
         app.logger.error("Hafıza silme hatası: %s", e)
@@ -291,7 +289,7 @@ def ask_ai(message, memories):
     )
 
     try:
-        response = requests.post(
+        r = requests.post(
             url,
             headers={"Authorization": f"Bearer {CF_TOKEN}"},
             json={
@@ -305,10 +303,9 @@ def ask_ai(message, memories):
             timeout=110
         )
 
-        data = response.json()
-
-        if response.status_code != 200:
-            app.logger.error("Cloudflare API hatası: %s", data)
+        data = r.json()
+        if r.status_code != 200:
+            app.logger.error("AI API hatası: %s", data)
             return "Yapay zekâ servisi şu anda hata verdi."
 
         answer = data["choices"][0]["message"]["content"]
@@ -340,10 +337,7 @@ def chat_route():
 
     lower = message.lower()
 
-    save_prefixes = ("hatırla:", "unutma:", "aklında tut:")
-    delete_prefixes = ("unut:", "hafızadan sil:")
-
-    for prefix in save_prefixes:
+    for prefix in ("hatırla:", "unutma:", "aklında tut:"):
         if lower.startswith(prefix):
             value = message[len(prefix):].strip()
             if not value:
@@ -352,11 +346,11 @@ def chat_route():
                 return jsonify({"reply": "Bunu hafızama kaydettim! 🧠"})
             return jsonify({"reply": "Hafızaya kaydedemedim. Supabase ayarlarını kontrol et."})
 
-    for prefix in delete_prefixes:
+    for prefix in ("unut:", "hafızadan sil:"):
         if lower.startswith(prefix):
             value = message[len(prefix):].strip()
             if not value:
-                return jsonify({"reply": "Silmek istediğin kayıtlı bilgiyi yazmalısın."})
+                return jsonify({"reply": "Silmek istediğin bilgiyi yazmalısın."})
             if delete_memory(owner_id, value):
                 return jsonify({"reply": "İlgili hafıza kaydını silme işlemi tamamlandı."})
             return jsonify({"reply": "Hafıza kaydı silinemedi."})
